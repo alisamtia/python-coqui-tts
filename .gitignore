@@ -1,0 +1,15 @@
+# Virtual environment
+env/
+venv/
+tts_env/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Generated audio files
+/static/audio/
+
+# IDE/editor configs (optional)
+.vscode/
+.idea/
