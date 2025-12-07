@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coqui-TTS Voice Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-6">
+
+  <div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-2xl">
+    <h1 class="text-3xl font-bold mb-6 text-center text-indigo-600">Voice Generator - XTTS V2</h1>
+
+    <!-- Model Selection -->
+    <!-- <label class="block mb-2 font-medium text-gray-700">Select Model:</label>
+    <select id="modelSelect" class="w-full mb-4 p-2 border rounded">
+          <option value="tts_models/en/ljspeech/tacotron2-DDC">Tacotron 2 DDC (English, LJSpeech)</option>
+          <option value="tts_models/en/ljspeech/glow-tts">Glow TTS (English, LJSpeech)</option>
+          <option value="tts_models/en/ljspeech/vits">VITS (English, LJSpeech)</option>
+          <option value="tts_models/multilingual/multi-dataset/xtts_v2">XTTS v2 (Multilingual)</option>
+    </select> -->
+
+    <!-- Speaker Selection -->
+    <label class="block mb-2 font-medium text-gray-700">Select Speaker:</label>
+    <select id="speakerSelect" class="w-full mb-4 p-2 border rounded-none">
+      <!-- Options will be loaded dynamically from Flask API -->
+    </select>
+
+    <!-- Text Input -->
+    <label class="block mb-2 font-medium text-gray-700">Enter Text:</label>
+    <textarea id="textInput" class="w-full mb-1 p-2 border rounded-none" rows="6" placeholder="Type your text here..."></textarea>
+    <span id="error" class="text-red-500 text-sm"></span>
+    <span id="wait" class="text-sm"></span>
+    <span id="success" class="text-green-500 text-sm"></span>
+
+
+    <!-- Generate Button -->
+    <button id="submit" onclick="generateVoice()"
+      class="disabled:bg-gray-400 disabled:cursor-not-allowed disabled:opacity-50 mt-4 w-full bg-indigo-600 text-white font-bold py-2 px-4 rounded hover:bg-indigo-700 transition">
+      Generate Voice
+    </button>
+
+
+
+    <div id="audio-files" class="gap-5 flex flex-col mt-10">
+
+    </div>
+
+
+
+
+  </div>
+
+  <script>
+
+    function startPolling(request_id) {
+        const interval = setInterval(() => {
+            $.getJSON(`http://127.0.0.1:5000/status/${request_id}`, function(data) {
+                console.log(data);
+                if (data.status === "success") {
+                    clearInterval(interval); // stop polling
+                    $("#submit").prop("disabled", false);
+                    $("#wait").text("");
+                    $("#success").text("Audio Generated successfully ✅");
+                    $("#textInput").val("");
+                    $("#audio-files").prepend(`
+                            <div class="w-full mx-auto text-gray-800 rounded-md p-6 shadow-lg flex flex-col space-y-4 bg-gray-20 hover:bg-gray-50">
+                                <h2 class="text-sm font-bold text-center text-gray-900 uppercase">${data.filePath}</h2>
+                                <div class="flex gap-3 justify-center items-center">
+                                    <audio class="w-full mt-2" controls>
+                                    <source src="${data.filePath}" type="audio/wav">
+                                    Your browser does not support the audio element.
+                                    </audio>
+
+                                    <!-- Download button -->
+                                    <a href="${data.filePath}" download class="w-[50px] h-[50px] mt-2 px-4 py-2 bg-indigo-600 text-white rounded-full hover:bg-indigo-700 transition flex justify-center align-center" style="display:flex; justify-content:center; align-items:center;">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Download Audio">
+                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                            <polyline points="7 10 12 15 17 10"/>
+                                            <line x1="12" y1="15" x2="12" y2="3"/>
+                                        </svg>
+                                    </a>
+                                </div>
+                            </div>`);
+
+                    setTimeout(() => {
+                        $("#success").text("");
+                    }, 5000);
+                }
+            });
+        }, 2000); // every 2 seconds
+    }
+
+    // Load speakers dynamically from Flask
+    $.getJSON( "http://127.0.0.1:5000/speakers", function( data ) {
+        $.each( data, function( key, val ) {
+            $("#speakerSelect").append("<option value='" + val + "'>" + val + "</option>");
+        });
+    });
+
+    function generateVoice(){
+        const speaker = $("#speakerSelect").val();
+        const text = $("#textInput").val();
+
+        $("#error").text("");
+
+        $.ajax({
+            url: "http://127.0.0.1:5000/process",
+            type: "POST",
+            contentType: "application/json",
+            data: JSON.stringify({ speaker: speaker, text:text }),
+            success: function(response) {
+                console.log(response);
+                $("#success").text("");
+                $("#error").text("");
+                $("#wait").text("Generating Audio! Please wait patiently ✅");
+                $("#submit").prop("disabled", true);
+                startPolling(response.request_id);
+            },
+            error: function(err) {
+                console.error(err);
+                $("#success").text("");
+                $("#error").text("Error generating audio ❌");
+            }
+        });
+    };
+  </script>
+</body>
+</html>
